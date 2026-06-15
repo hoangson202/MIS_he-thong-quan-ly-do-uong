@@ -1,0 +1,103 @@
+{% extends 'layout.html' %}
+{% block title %}Danh Sách Đồ Uống{% endblock %}
+
+{% block content %}
+<style>
+    /* Nút Xem giỏ hàng */
+    .btn-view-cart {
+        background: #198754; color: white; border: none; padding: 10px 20px;
+        border-radius: 8px; font-weight: bold; cursor: pointer;
+        display: inline-flex; align-items: center; gap: 10px; font-size: 16px; 
+        text-decoration: none; transition: 0.3s;
+    }
+    .btn-view-cart:hover { background: #146c43; }
+    .cart-badge { background: white; color: #198754; border-radius: 50%; padding: 2px 8px; font-size: 14px; font-weight: bold;}
+
+    /* Style layout danh sách sản phẩm */
+    .category-tabs { display: flex; gap: 10px; margin-bottom: 25px; border-bottom: 1px solid #dee2e6; padding-bottom: 15px; }
+    .btn-cat { padding: 10px 25px; border: none; background: white; border-radius: 20px; cursor: pointer; font-weight: bold; color: #495057; box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05); transition: 0.2s; }
+    .btn-cat.active { background: #0d6efd; color: white; box-shadow: 0 4px 10px rgba(13, 110, 253, 0.2); }
+    
+    .product-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 20px; }
+    .product-card { 
+        background: white; border: 1px solid #eee; border-radius: 12px; padding: 20px; 
+        text-align: center; transition: 0.2s; display: flex; flex-direction: column;
+    }
+    .product-card:hover { border-color: #0d6efd; transform: translateY(-5px); box-shadow: 0 8px 15px rgba(13,110,253,0.1); }
+    
+    /* Style cho form và nút tăng giảm số lượng */
+    .add-to-cart-form { display: flex; flex-direction: column; gap: 10px; margin-top: auto; padding-top: 15px;}
+    
+    .qty-container { display: flex; align-items: center; justify-content: center; gap: 5px; }
+    .btn-qty { 
+        width: 32px; height: 32px; border: 1px solid #ddd; background: white; 
+        border-radius: 4px; cursor: pointer; font-weight: bold; font-size: 16px;
+        display: flex; align-items: center; justify-content: center; transition: 0.2s;
+    }
+    .btn-qty:hover { background: #f8f9fa; color: #0d6efd; border-color: #0d6efd; }
+    
+    .qty-input-cart { width: 50px; text-align: center; border: 1px solid #ddd; border-radius: 6px; font-weight: bold; outline: none; padding: 5px; height: 32px; box-sizing: border-box;}
+    
+    .btn-add-cart { background: #0d6efd; color: white; border: none; padding: 10px; border-radius: 6px; font-weight: bold; cursor: pointer; transition: 0.2s; width: 100%; }
+    .btn-add-cart:hover { background: #0b5ed7; }
+</style>
+
+{% with messages = get_flashed_messages() %}
+  {% if messages %}
+    {% for message in messages %}
+      <div style="padding: 12px; background: #d4edda; color: #155724; border-radius: 8px; margin-bottom: 20px; border: 1px solid #c3e6cb;">
+          {{ message }}
+      </div>
+    {% endfor %}
+  {% endif %}
+{% endwith %}
+
+<div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 20px;">
+    <div></div> 
+    <a href="{{ url_for('view_cart') }}" class="btn-view-cart">
+         XEM GIỎ HÀNG
+        {% if session.cart %}
+            <span class="cart-badge">{{ session.cart | length }}</span>
+        {% else %}
+            <span class="cart-badge">0</span>
+        {% endif %}
+    </a>
+</div>
+
+<div class="product-grid">
+    {% for p in products %}
+    <div class="product-card">
+        {% if p.image %}
+            <img src="{{ p.image }}" alt="{{ p.name }}" style="width: 120px; height: 120px; object-fit: cover; border-radius: 50%; margin: 0 auto 15px auto; display: block;">
+        {% else %}
+            <div style="font-size: 50px; background: #f8f9fa; height: 120px; width: 120px; margin: 0 auto 15px auto; display: flex; align-items: center; justify-content: center; border-radius: 50%;">
+                {{ p.icon | default('🍹') }}
+            </div>
+        {% endif %}
+        
+        <div class="product-name" style="font-weight: bold; font-size: 16px; margin-bottom: 5px; color: #333;">{{ p.name }}</div>
+        <div class="product-price" style="color: #198754; font-weight: bold; font-size: 15px;">{{ "{:,.0f}".format(p.price) }} đ</div>
+        
+        <form action="{{ url_for('add_to_cart', product_id=p._id) }}" method="POST" class="add-to-cart-form">
+            <div class="qty-container">
+                <button type="button" class="btn-qty" onclick="changeMenuQty('{{ p._id }}', -1)">-</button>
+                <input type="number" name="quantity" id="menu-qty-{{ p._id }}" value="1" min="1" class="qty-input-cart">
+                <button type="button" class="btn-qty" onclick="changeMenuQty('{{ p._id }}', 1)">+</button>
+            </div>
+            <button type="submit" class="btn-add-cart">Thêm vào giỏ</button>
+        </form>
+    </div>
+    {% endfor %}
+</div>
+
+<script>
+    function changeMenuQty(id, delta) {
+        const input = document.getElementById('menu-qty-' + id);
+        let val = parseInt(input.value) || 1;
+        val += delta;
+        if (val < 1) val = 1;
+        input.value = val;
+    }
+</script>
+
+{% endblock %}

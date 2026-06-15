@@ -1,0 +1,152 @@
+{% extends 'layout.html' %}
+{% block title %}Quản Lý Người Dùng{% endblock %}
+
+{% block content %}
+    <style>
+        /* CSS cho Hộp thoại (Modal) cập nhật */
+        .modal-overlay {
+            display: none; /* Ẩn mặc định */
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background-color: rgba(0, 0, 0, 0.5);
+            z-index: 1000;
+            justify-content: center; align-items: center;
+        }
+        .modal-box {
+            background: white; padding: 25px; border-radius: 8px; width: 100%; max-width: 400px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.3);
+            animation: slideDown 0.3s ease-out;
+        }
+        @keyframes slideDown { from { transform: translateY(-20px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+        
+        .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; border-bottom: 1px solid #eee; padding-bottom: 10px; }
+        .modal-header h4 { margin: 0; color: #333; }
+        .close-btn { background: none; border: none; font-size: 24px; font-weight: bold; color: #aaa; cursor: pointer; line-height: 1; }
+        .close-btn:hover { color: #dc3545; }
+        .form-group { margin-bottom: 15px; }
+        .form-group label { display: block; margin-bottom: 5px; font-weight: bold; font-size: 14px; color: #555; }
+        .form-group input, .form-group select { width: 100%; box-sizing: border-box; }
+    </style>
+
+    {% with messages = get_flashed_messages() %}
+      {% if messages %}
+        {% for message in messages %}
+          <div style="padding: 10px; background: #d4edda; color: #155724; margin-bottom: 15px; border-radius: 5px; font-weight: bold;">{{ message }}</div>
+        {% endfor %}
+      {% endif %}
+    {% endwith %}
+
+    <div class="card">
+        <h4 style="margin-top: 0; color: #333;">Thêm tài khoản mới</h4>
+        <form action="{{ url_for('add_user') }}" method="POST" style="display: flex; gap: 10px; align-items: center;">
+            <input type="text" name="name" class="form-control" placeholder="Họ tên" required style="flex: 2;">
+            <input type="text" name="phone" class="form-control" placeholder="Số điện thoại" required style="flex: 1;">
+            <select name="role" class="form-control" style="flex: 1;">
+                <option value="customer">Khách hàng</option>
+                <option value="staff">Nhân viên</option>
+                <option value="admin">Quản trị viên</option>
+            </select>
+            <button type="submit" class="btn btn-blue">Thêm Mới</button>
+        </form>
+    </div>
+
+    <div class="card">
+        <h4 style="margin-top: 0; color: #333;">Danh sách tài khoản</h4>
+        <table class="table">
+            <thead>
+                <tr>
+                    <th>Họ Tên</th>
+                    <th>Số Điện Thoại</th>
+                    <th>Vai Trò</th>
+                    <th style="text-align: right;">Thao tác</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for u in users %}
+                <tr>
+                    <td style="font-weight: bold;">{{ u.name }}</td>
+                    <td>{{ u.phone }}</td>
+                    <td>
+                        {% if u.role == 'admin' %} <span class="badge bg-admin">Quản trị viên</span>
+                        {% elif u.role == 'staff' %} <span class="badge bg-staff">Nhân viên</span>
+                        {% else %} <span class="badge bg-customer">Khách hàng</span>
+                        {% endif %}
+                    </td>
+                    <td style="text-align: right;">
+                        <button onclick="openEditModal('{{ u._id }}', '{{ u.name }}', '{{ u.phone }}', '{{ u.role }}')" class="btn" style="background: #ffc107; color: #212529; padding: 6px 12px; font-size: 13px; margin-right: 5px;">Sửa</button>
+                        
+                        <a href="{{ url_for('delete_user', id=u._id) }}" class="btn" onclick="return confirm('Bạn có chắc chắn muốn xóa người dùng {{ u.name }}?')" style="background: #dc3545; padding: 6px 12px; font-size: 13px; text-decoration: none;">Xóa</a>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <div id="editModal" class="modal-overlay">
+        <div class="modal-box">
+            <div class="modal-header">
+                <h4>Cập nhật thông tin</h4>
+                <button class="close-btn" onclick="closeEditModal()">&times;</button>
+            </div>
+            
+            <form id="editForm" method="POST">
+                <div class="form-group">
+                    <label>Họ và Tên</label>
+                    <input type="text" id="editName" name="name" class="form-control" required>
+                </div>
+                <div class="form-group">
+                    <label>Số điện thoại</label>
+                    <input type="text" id="editPhone" name="phone" class="form-control" required>
+                </div>
+                <!-- <div class="form-group">
+                    <label>Vai trò</label>
+                    <select id="editRole" name="role" class="form-control">
+                        <option value="customer">Khách hàng</option>
+                        <option value="staff">Nhân viên</option>
+                        <option value="admin">Quản trị viên</option>
+                    </select>
+                </div> -->
+                <div class="form-group">
+                    <label>Mật khẩu mới</label>
+                    <input type="password" name="password" class="form-control" placeholder="Để trống nếu không muốn đổi">
+                    <small style="color: #666;"></small>
+                </div>
+                
+                <div style="text-align: right; margin-top: 20px;">
+                    <button type="button" class="btn" onclick="closeEditModal()" style="background: #6c757d; margin-right: 10px;">Hủy bỏ</button>
+                    <button type="submit" class="btn btn-blue">Lưu thay đổi</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        // Hàm mở hộp thoại và điền dữ liệu cũ vào các ô input
+        function openEditModal(id, name, phone, role) {
+            // Hiển thị modal
+            document.getElementById('editModal').style.display = 'flex';
+            
+            // Gắn dữ liệu vào các ô
+            document.getElementById('editName').value = name;
+            document.getElementById('editPhone').value = phone;
+            document.getElementById('editRole').value = role;
+            
+            // Sửa lại đường dẫn của Form để gửi ID về Backend
+            document.getElementById('editForm').action = "/manage/users/edit/" + id;
+        }
+
+        // Hàm đóng hộp thoại
+        function closeEditModal() {
+            document.getElementById('editModal').style.display = 'none';
+        }
+
+        // Bấm ra ngoài khoảng trống (nền đen) để đóng hộp thoại
+        window.onclick = function(event) {
+            var modal = document.getElementById('editModal');
+            if (event.target == modal) {
+                closeEditModal();
+            }
+        }
+    </script>
+
+{% endblock %}

@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>P-coffee</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        body { display: flex; height: 100vh; overflow: hidden; background-color: #f4f6f9; }
+        
+        /* Sidebar (Menu dọc) */
+        .sidebar { width: 250px; background-color: #343a40; color: #c2c7d0; display: flex; flex-direction: column; }
+        .sidebar-brand { padding: 20px; font-size: 20px; font-weight: bold; color: white; border-bottom: 1px solid #4b545c; text-align: center; }
+        .nav-menu { flex: 1; overflow-y: auto; padding-top: 10px; }
+        .nav-item { display: block; padding: 15px 20px; color: #c2c7d0; text-decoration: none; border-left: 4px solid transparent; transition: 0.2s; }
+        .nav-item:hover, .nav-item.active { background-color: #495057; color: white; border-left-color: #0d6efd; }
+        
+        /* Main Content */
+        .main-wrapper { flex: 1; display: flex; flex-direction: column; }
+        
+        /* Header */
+        .topbar { background-color: white; padding: 15px 20px; border-bottom: 1px solid #dee2e6; display: flex; justify-content: space-between; align-items: center; }
+        .user-info { display: flex; align-items: center; gap: 15px; }
+        .btn-logout { background: #dc3545; color: white; text-decoration: none; padding: 8px 15px; border-radius: 4px; font-weight: bold;}
+        
+        /* Content Area */
+        .content { padding: 20px; overflow-y: auto; flex: 1; }
+        
+        /* Global Classes */
+        .card { background: white; border-radius: 8px; box-shadow: 0 2px 5px rgba(0,0,0,0.05); padding: 20px; margin-bottom: 20px; }
+        .form-control { padding: 10px; border: 1px solid #ced4da; border-radius: 4px; outline: none; }
+        .btn { padding: 10px 15px; border: none; border-radius: 4px; cursor: pointer; font-weight: bold; color: white; }
+        .btn-blue { background-color: #0d6efd; }
+        .table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+        .table th, .table td { padding: 12px; text-align: left; border-bottom: 1px solid #dee2e6; }
+        .table th { background-color: #f8f9fa; font-weight: bold; }
+        .badge { padding: 5px 10px; border-radius: 12px; font-size: 12px; font-weight: bold; color: white; }
+        .bg-admin { background: #dc3545; }
+        .bg-staff { background: #0d6efd; }
+        .bg-customer { background: #6c757d; }
+    </style>
+</head>
+<body>
+
+<div class="sidebar">
+        <div class="sidebar-brand">P-coffee</div>
+        <div class="nav-menu">
+
+            {% if session.role == 'admin' or session.role == 'staff' %}
+            <a href="{{ url_for('index') }}" class="nav-item"> Tổng quan</a>
+            {% endif %}
+        
+            
+            <a href="{{ url_for('menu') }}" class="nav-item" > Danh sách đồ uống</a>
+            <a href="{{ url_for('view_cart') }}" class="nav-item"> 
+                 Giỏ hàng
+                {% if session.cart %}
+                    <span style="background: #dc3545; color: white; border-radius: 50%; padding: 2px 6px; font-size: 11px; margin-left: 5px;">
+                        {{ session.cart | length }}
+                    </span>
+                {% endif %}
+            </a>
+
+            <div style="padding: 15px 20px 5px 20px; font-size: 11px; text-transform: uppercase; color: #6c757d; font-weight: bold;">
+                Quản lý hệ thống
+            </div>
+
+            {% if session.role == 'admin' %}
+            <a href="{{ url_for('manage_users') }}" class="nav-item"> Quản lý Người dùng</a>
+            <a href="{{ url_for('manage_products') }}" class="nav-item"> Quản lý Sản phẩm</a>
+            <a href="{{ url_for('manage_inventory') }}" class="nav-item"> Quản lý Kho</a>
+            <a href="{{ url_for('manage_schedules') }}" class="nav-item"> Quản lý Lịch làm việc</a>
+            <a href="{{ url_for('manage_salary') }}" class="nav-item"> Quản lý Lương</a>
+            {% elif session.role == 'staff' %}
+            <a href="{{ url_for('my_schedule') }}" class="nav-item"> Xem lịch làm việc</a>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="main-wrapper">
+        <div class="topbar">
+            <div>
+                <h3>{% block title %}Dashboard{% endblock %}</h3>
+            </div>
+            <div class="user-info">
+                <span>Xin chào, <strong>{{ session.name }}</strong> ({{ session.role }})</span>
+                <a href="{{ url_for('logout') }}" class="btn-logout">Đăng xuất</a>
+            </div>
+        </div>
+        
+        <div class="content">
+            {% block content %}{% endblock %}
+        </div>
+    </div>
+
+</body>
+</html>

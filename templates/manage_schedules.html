@@ -1,0 +1,329 @@
+{% extends 'layout.html' %}
+{% block title %}Quản Lý Lịch Làm Việc{% endblock %}
+
+{% block content %}
+<style>
+    /* 1. Bố cục bảng tổng thể */
+    .schedule-table {
+        width: 100%;
+        table-layout: fixed;
+        /* Ép các cột chia đều tăm tắp */
+        border-collapse: collapse;
+        background: white;
+        border-radius: 8px;
+        overflow: hidden;
+        box-shadow: 0 2px 5px rgba(0, 0, 0, 0.05);
+        margin-bottom: 20px;
+    }
+
+    .schedule-table th,
+    .schedule-table td {
+        border: 1px solid #dee2e6;
+        padding: 8px;
+        text-align: center;
+        vertical-align: top;
+        word-wrap: break-word;
+    }
+
+    /* 2. Cột tiêu đề Ca làm việc */
+    .shift-col {
+        width: 130px;
+        /* Cố định chiều rộng cột đầu tiên */
+        background: #f8f9fa;
+        font-weight: bold;
+        vertical-align: middle !important;
+        color: #333;
+    }
+
+    .schedule-table th {
+        background: #343a40;
+        color: white;
+        font-size: 13px;
+        padding: 15px 5px;
+    }
+
+    /* 3. Container điều khiển nội dung trong mỗi ô ngày */
+    .cell-content {
+        display: flex;
+        flex-direction: column;
+        min-height: 100px;
+        /* Chiều cao tối thiểu để bảng không bị bẹp */
+        height: 100%;
+    }
+
+    /* Danh sách nhân viên đã xếp */
+    .staff-list {
+        display: flex;
+        flex-direction: column;
+        gap: 5px;
+        margin-bottom: 8px;
+    }
+
+    .staff-block {
+        background: #e7f1ff;
+        color: #0d6efd;
+        border: 1px solid #b6d4fe;
+        padding: 6px;
+        border-radius: 4px;
+        cursor: pointer;
+        font-size: 12px;
+        font-weight: bold;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        transition: 0.2s;
+    }
+
+    .staff-block:hover {
+        background: #cce5ff;
+        transform: scale(1.02);
+    }
+
+    /* Nút thêm nhân viên (Nằm ở đáy mỗi ô) */
+    .empty-slot {
+        margin-top: auto;
+        /* Đẩy nút xuống đáy ô */
+        border: 1px dashed #ced4da;
+        color: #adb5bd;
+        padding: 6px;
+        font-size: 11px;
+        border-radius: 4px;
+        cursor: pointer;
+        transition: 0.2s;
+    }
+
+    .empty-slot:hover {
+        background: #f1f3f5;
+        color: #0d6efd;
+        border-color: #0d6efd;
+    }
+
+    /* Modal CSS */
+    .modal-overlay {
+        display: none;
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        background: rgba(0, 0, 0, 0.5);
+        z-index: 1000;
+        justify-content: center;
+        align-items: center;
+    }
+
+    .modal-box {
+        background: white;
+        padding: 25px;
+        border-radius: 8px;
+        width: 400px;
+        box-shadow: 0 5px 15px rgba(0, 0, 0, 0.3);
+    }
+</style>
+
+{% with messages = get_flashed_messages() %}
+{% if messages %}
+{% for message in messages %}
+<div style="padding: 10px; background: #d1ecf1; color: #0c5460; margin-bottom: 15px; border-radius: 5px;">{{ message }}
+</div>
+{% endfor %}
+{% endif %}
+{% endwith %}
+
+<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; background: white; padding: 15px; border-radius: 8px; box-shadow: 0 2px 5px rgba(0,0,0,0.05);">
+    <a href="{{ url_for('manage_schedules', offset=offset-1) }}" class="btn btn-blue" style="text-decoration: none;">&laquo; Tuần trước</a>
+    
+    <div style="text-align: center;">
+        <h3 style="margin: 0; color: #333;">Tuần làm việc</h3>
+        <span style="color: #666; font-size: 14px;">Từ {{ dates[0] }} đến {{ dates[-1] }}</span>
+    </div>
+    
+    <div style="display: flex; gap: 10px;">
+        <a href="{{ url_for('manage_schedules', offset=0) }}" class="btn" style="background: #6c757d; color: white; text-decoration: none;">Hiện tại</a>
+        <a href="{{ url_for('manage_schedules', offset=offset+1) }}" class="btn btn-blue" style="text-decoration: none;">Tuần sau &raquo;</a>
+    </div>
+</div>
+
+<table class="schedule-table">
+    <thead>
+        <tr>
+            <th class="shift-col">CA \ NGÀY</th>
+            {% for date in dates %}
+            <th>{{ date }}</th>
+            {% endfor %}
+        </tr>
+    </thead>
+    <tbody>
+        {% for shift in shifts %}
+        <tr>
+            <td class="shift-col">{{ shift }}</td>
+
+            {% for date in dates %}
+            <td>
+                <div class="cell-content">
+                    <div class="staff-list">
+                        {% for sch in schedule_dict[date][shift] %}
+                        <div class="staff-block {% if sch.status == 'pending_leave' %}leave-warning{% endif %}"
+                            onclick="openDetailModal('{{ sch._id }}', '{{ sch.staff_name }}', '{{ date }}', '{{ shift }}', '{{ sch.status }}', '{{ sch.reason }}')">
+                            👤 {{ sch.staff_name }}
+                            {% if sch.status == 'pending_leave' %} (Xin nghỉ) {% endif %}
+                        </div>
+                        {% endfor %}
+                        <style>
+                            /* Màu đỏ nhạt cho ca làm đang xin nghỉ */
+                            .leave-warning {
+                                background: #f8d7da !important;
+                                color: #721c24 !important;
+                                border-color: #f5c6cb !important;
+                            }
+                        </style>
+                    </div>
+
+                    <div class="empty-slot" onclick="openAddModal('{{ date }}', '{{ shift }}')">
+                        + Thêm nhân viên
+                    </div>
+                </div>
+            </td>
+            {% endfor %}
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+
+<div class="card" style="margin-top: 30px;">
+    <h4 style="margin-top: 0; color: #0d6efd; border-bottom: 2px solid #eee; padding-bottom: 10px;"> Lịch sử cập nhật</h4>
+    
+    <div style="max-height: 250px; overflow-y: auto; border: 1px solid #dee2e6; border-radius: 4px;">
+        <table class="table" style="margin-top: 0; font-size: 14px;">
+            <thead style="position: sticky; top: 0; background: #f8f9fa; z-index: 10;">
+                <tr>
+                    <th style="width: 180px;">Thời gian</th>
+                    <th style="width: 180px;">Người thao tác</th>
+                    <th>Nội dung</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for log in logs %}
+                <tr>
+                    <td style="color: #666;">{{ log.timestamp.strftime('%d/%m/%Y %H:%M') }}</td>
+                    <td style="font-weight: bold; color: #333;">👤 {{ log.actor }}</td>
+                    <td>{{ log.action }}</td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="3" style="text-align: center; color: #999; padding: 20px;">Chưa có lịch sử cập nhật nào trong hệ thống.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div id="addModal" class="modal-overlay">
+    <div class="modal-box">
+        <h4 style="margin-top: 0; border-bottom: 1px solid #eee; padding-bottom: 10px;">Phân ca làm việc</h4>
+        <form action="{{ url_for('add_schedule') }}" method="POST">
+            <p style="color: #666; font-size: 14px;">Ngày: <strong id="displayAddDate"></strong> <br> Ca: <strong
+                    id="displayAddShift"></strong></p>
+            <input type="hidden" id="inputDate" name="date">
+            <input type="hidden" id="inputShift" name="shift">
+
+            <div class="form-group" style="margin-top: 15px;">
+                <label style="display: block; margin-bottom: 5px; font-weight: bold;">Chọn nhân viên</label>
+                <select name="staff_id" class="form-control" required
+                    style="width: 100%; padding: 8px; border-radius: 4px; border: 1px solid #ddd;">
+                    <option value="">-- Lựa chọn --</option>
+                    {% for staff in staffs %}
+                    <option value="{{ staff._id }}">{{ staff.name }} ({{ staff.role }})</option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div style="text-align: right; margin-top: 25px;">
+                <button type="button" class="btn" onclick="closeModals()"
+                    style="background: #6c757d; color: white; border: none; padding: 8px 15px; border-radius: 4px; cursor: pointer; margin-right: 10px;">Hủy</button>
+                <button type="submit" class="btn"
+                    style="background: #0d6efd; color: white; border: none; padding: 8px 15px; border-radius: 4px; cursor: pointer;">Xác
+                    nhận</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div id="detailModal" class="modal-overlay">
+    <div class="modal-box">
+        <h4 style="margin-top: 0; border-bottom: 1px solid #eee; padding-bottom: 10px; color: #0d6efd;">Chi tiết ca làm</h4>
+        <div style="font-size: 16px; margin: 20px 0; line-height: 1.6;">
+            <div>Nhân viên: <strong id="detailStaffName" style="color: #333;"></strong></div>
+            <div>Ngày: <span id="detailDate"></span></div>
+            <div>Ca làm: <span id="detailShift"></span></div>
+            
+            <div id="leaveReasonContainer" style="display: none; margin-top: 15px; padding: 12px; background: #fff3cd; color: #856404; border-radius: 6px; border: 1px solid #ffeeba;">
+                <strong style="display: block; margin-bottom: 5px;">⚠️ Lý do xin nghỉ:</strong> 
+                <span id="detailReason"></span>
+            </div>
+        </div>
+
+        <div style="text-align: right; border-top: 1px solid #eee; padding-top: 15px;">
+            <button type="button" class="btn" onclick="closeModals()" style="background: #6c757d; color: white; border: none; padding: 8px 15px; border-radius: 4px; cursor: pointer; margin-right: 10px;">Đóng</button>
+            
+            <a id="btnRejectLeave" href="#" class="btn" onclick="return confirm('Bạn muốn từ chối yêu cầu nghỉ này?')" style="background: #ffc107; color: #212529; text-decoration: none; padding: 8px 15px; border-radius: 4px; display: none; margin-right: 10px;">Từ chối nghỉ</a>
+            
+            <a id="btnDeleteSchedule" href="#" class="btn" onclick="return confirm('Xác nhận hủy ca làm này?')" style="background: #dc3545; color: white; text-decoration: none; padding: 8px 15px; border-radius: 4px; display: inline-block;">Hủy ca này</a>
+        </div>
+    </div>
+</div>
+
+<script>
+    function openAddModal(date, shift) {
+        document.getElementById('addModal').style.display = 'flex';
+        document.getElementById('displayAddDate').innerText = date;
+        document.getElementById('displayAddShift').innerText = shift;
+        document.getElementById('inputDate').value = date;
+        document.getElementById('inputShift').value = shift;
+    }
+
+    // CẬP NHẬT HÀM NÀY ĐỂ NHẬN THÊM STATUS VÀ REASON
+    function openDetailModal(id, staffName, date, shift, status, reason) {
+        document.getElementById('detailModal').style.display = 'flex';
+        document.getElementById('detailStaffName').innerText = staffName;
+        document.getElementById('detailDate').innerText = date;
+        document.getElementById('detailShift').innerText = shift;
+        
+        const deleteBtn = document.getElementById('btnDeleteSchedule');
+        const rejectBtn = document.getElementById('btnRejectLeave');
+        const reasonContainer = document.getElementById('leaveReasonContainer');
+        const reasonText = document.getElementById('detailReason');
+
+        // Gắn link xóa ca mặc định
+        deleteBtn.href = "/manage/schedules/delete/" + id;
+        deleteBtn.innerText = "Hủy ca này";
+
+        // Logic ẩn/hiện nút dựa trên trạng thái ca làm
+        if (status === 'pending_leave') {
+            // Hiện lý do và nút Từ chối
+            reasonContainer.style.display = 'block';
+            reasonText.innerText = reason || 'Không có lý do';
+            
+            rejectBtn.style.display = 'inline-block';
+            rejectBtn.href = "/manage/schedules/reject-leave/" + id;
+            
+            // Đổi tên nút Xóa thành Duyệt cho dễ hiểu
+            deleteBtn.innerText = "Duyệt nghỉ ";
+        } else {
+            // Ẩn lý do và nút Từ chối nếu là ca bình thường
+            reasonContainer.style.display = 'none';
+            rejectBtn.style.display = 'none';
+        }
+    }
+
+    function closeModals() {
+        document.getElementById('addModal').style.display = 'none';
+        document.getElementById('detailModal').style.display = 'none';
+    }
+
+    window.onclick = function(event) {
+        if (event.target.className === 'modal-overlay') closeModals();
+    }
+</script>
+{% endblock %}

@@ -1,0 +1,62 @@
+{% extends 'layout.html' %}
+{% block title %}Quản Lý Lương{% endblock %}
+
+{% block content %}
+<div class="card" style="margin-bottom: 20px; display: flex; justify-content: space-between; align-items: center;">
+    <form method="GET" style="display: flex; gap: 15px; align-items: center;">
+        <label>Tháng lương:</label>
+        <input type="month" name="month" class="form-control" value="{{ selected_month }}" onchange="this.form.submit()">
+    </form>
+    
+    <a href="{{ url_for('export_salary_excel', month=selected_month) }}" class="btn" style="background: #198754; color: white; text-decoration: none;">
+        📊 Xuất Báo Cáo Excel
+    </a>
+</div>
+
+<div class="card">
+    <table class="table">
+        <thead>
+            <tr>
+                <th>Nhân viên</th>
+                <th>Số ca</th>
+                <th>Lương/Ca</th>
+                <th>Thưởng</th>
+                <th>Phạt</th>
+                <th>Tổng nhận</th>
+                <th>Trạng thái</th>
+                <th>Thao tác</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for d in salary_data %}
+            <tr>
+                <form action="{{ url_for('update_payslip') }}" method="POST">
+                    <input type="hidden" name="staff_id" value="{{ d.staff_id }}">
+                    <input type="hidden" name="month" value="{{ selected_month }}">
+                    
+                    <td><strong>{{ d.name }}</strong></td>
+                    <td style="text-align: center;">{{ d.shift_count }}</td>
+                    <td>{{ "{:,.0f}".format(d.rate) }}đ</td>
+                    
+                    <td><input type="number" name="bonus" value="{{ d.bonus }}" min="0" class="form-control" style="width: 100px;"></td>
+                    <td><input type="number" name="penalty" value="{{ d.penalty }}" min="0" class="form-control" style="width: 100px;"></td>
+                    
+                    <td style="font-weight: bold; color: #198754;">{{ "{:,.0f}".format(d.total) }}đ</td>
+                    
+                    <td>
+                        <select name="status" class="form-control">
+                            <option value="unpaid" {% if d.status == 'unpaid' %}selected{% endif %}>🔴 Chưa trả</option>
+                            <option value="paid" {% if d.status == 'paid' %}selected{% endif %}>🟢 Đã trả</option>
+                        </select>
+                    </td>
+                    
+                    <td>
+                        <button type="submit" class="btn btn-blue" style="padding: 5px 10px; font-size: 12px;">Lưu</button>
+                    </td>
+                </form>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}

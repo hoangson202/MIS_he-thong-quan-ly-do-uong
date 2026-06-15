@@ -1,0 +1,166 @@
+{% extends 'layout.html' %}
+{% block title %}Quản Lý Kho Nguyên Liệu{% endblock %}
+
+{% block content %}
+<style>
+    .modal-overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 1000; justify-content: center; align-items: center; }
+    .modal-box { background: white; padding: 25px; border-radius: 8px; width: 450px; box-shadow: 0 5px 15px rgba(0,0,0,0.3); }
+</style>
+
+{% with messages = get_flashed_messages(with_categories=true) %}
+  {% if messages %}
+    {% for category, message in messages %}
+      {% if category == 'error' %}
+        <div style="padding: 12px; background: #f8d7da; color: #721c24; border-radius: 8px; margin-bottom: 20px; border: 1px solid #f5c6cb;">
+            ⚠️ {{ message }}
+        </div>
+      {% else %}
+        <div style="padding: 12px; background: #d4edda; color: #155724; border-radius: 8px; margin-bottom: 20px; border: 1px solid #c3e6cb;">
+            ✅ {{ message }}
+        </div>
+      {% endif %}
+    {% endfor %}
+  {% endif %}
+{% endwith %}
+
+<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+    <div></div>
+    <button class="btn btn-blue" onclick="document.getElementById('addMaterialModal').style.display='flex'">+ Thêm Nguyên Liệu Mới</button>
+</div>
+
+<div class="card">
+    <h4 style="margin-top: 0;">Danh sách nguyên vật liệu</h4>
+    <table class="table">
+        <thead>
+            <tr>
+                <th>Tên nguyên liệu</th>
+                <th style="text-align: center;">Đơn vị tính</th>
+                <th style="text-align: center;">Tồn kho hiện tại</th>
+                <th style="text-align: right;">Thao tác</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for m in materials %}
+            <tr>
+                <td style="font-weight: bold;">{{ m.name }}</td>
+                <td style="text-align: center; color: #666;">{{ m.unit }}</td>
+                <td style="text-align: center; font-size: 18px; font-weight: bold; color: {% if m.stock <= 5 %}#dc3545{% else %}#198754{% endif %};">
+                    {{ "%g" | format(m.stock) }}
+                </td>
+                <td style="text-align: right;">
+                    <button class="btn" style="background: #198754; color: white; padding: 5px 10px; font-size: 13px;" onclick="openUpdateModal('{{ m._id }}', '{{ m.name }}', '{{ m.unit }}', 'import')">Nhập kho</button>
+                    <button class="btn" style="background: #dc3545; color: white; padding: 5px 10px; font-size: 13px; margin-left: 5px;" onclick="openUpdateModal('{{ m._id }}', '{{ m.name }}', '{{ m.unit }}', 'export')">Xuất kho</button>
+                </td>
+            </tr>
+            {% else %}
+            <tr><td colspan="4" style="text-align: center; padding: 20px; color: #999;">Kho đang trống. Vui lòng thêm nguyên liệu.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+<div class="card" style="margin-top: 30px;">
+    <h4 style="margin-top: 0; color: #fd7e14;"> Lịch sử Nhập / Xuất kho</h4>
+    <div style="max-height: 300px; overflow-y: auto; border: 1px solid #dee2e6; border-radius: 4px;">
+        <table class="table" style="margin-top: 0; font-size: 14px;">
+            <thead style="position: sticky; top: 0; background: #f8f9fa; z-index: 10;">
+                <tr>
+                    <th style="width: 160px;">Thời gian</th>
+                    <th style="width: 150px;">Người thực hiện</th>
+                    <th>Nội dung chi tiết</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for log in logs %}
+                <tr>
+                    <td style="color: #666;">{{ log.timestamp.strftime('%d/%m/%Y %H:%M') }}</td>
+                    <td style="font-weight: bold; color: #333;">👤 {{ log.actor }}</td>
+                    <td>{{ log.action }}</td>
+                </tr>
+                {% else %}
+                <tr><td colspan="3" style="text-align: center; padding: 20px; color: #999;">Chưa có lịch sử giao dịch kho.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div id="addMaterialModal" class="modal-overlay">
+    <div class="modal-box">
+        <h4 style="margin-top: 0; border-bottom: 1px solid #eee; padding-bottom: 10px;">Thêm nguyên liệu mới</h4>
+        <form action="{{ url_for('add_material') }}" method="POST">
+            <div style="margin-bottom: 15px;">
+                <label style="display: block; margin-bottom: 5px; font-weight: bold;">Tên nguyên liệu:</label>
+                <input type="text" name="name" class="form-control" placeholder="VD: Cà phê hạt, Sữa tươi..." required style="width: 100%;">
+            </div>
+            <div style="margin-bottom: 20px;">
+                <label style="display: block; margin-bottom: 5px; font-weight: bold;">Đơn vị tính:</label>
+                <input type="text" name="unit" class="form-control" placeholder="VD: kg, hộp, cái, lít..." required style="width: 100%;">
+            </div>
+            <div style="text-align: right;">
+                <button type="button" class="btn" style="background: #6c757d; color: white;" onclick="document.getElementById('addMaterialModal').style.display='none'">Hủy</button>
+                <button type="submit" class="btn btn-blue">Thêm vào danh sách</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div id="updateInventoryModal" class="modal-overlay">
+    <div class="modal-box">
+        <h4 id="updateTitle" style="margin-top: 0; border-bottom: 1px solid #eee; padding-bottom: 10px;">Cập nhật kho</h4>
+        <form id="updateForm" method="POST">
+            <input type="hidden" name="action" id="updateAction">
+            
+            <div style="margin-bottom: 15px;">
+                <label style="display: block; margin-bottom: 5px; font-weight: bold;">Số lượng (<span id="unitDisplay"></span>):</label>
+                <input type="number" name="qty" step="any" min="0.1" class="form-control" required style="width: 100%;">
+            </div>
+            
+            <div id="reasonGroup" style="margin-bottom: 20px;">
+                <label style="display: block; margin-bottom: 5px; font-weight: bold;">Nguồn nhập:</label>
+                <input type="text" name="reason" id="inputReason" class="form-control" placeholder="VD: Mua ở siêu thị..." style="width: 100%;">
+            </div>
+            
+            <div style="text-align: right;">
+                <button type="button" class="btn" style="background: #6c757d; color: white;" onclick="document.getElementById('updateInventoryModal').style.display='none'">Hủy</button>
+                <button type="submit" id="btnUpdateSubmit" class="btn btn-blue">Xác nhận</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+    function openUpdateModal(id, name, unit, action) {
+        document.getElementById('updateInventoryModal').style.display = 'flex';
+        document.getElementById('updateForm').action = "/manage/inventory/update/" + id;
+        document.getElementById('updateAction').value = action;
+        document.getElementById('unitDisplay').innerText = unit;
+        
+        const title = document.getElementById('updateTitle');
+        const btnSubmit = document.getElementById('btnUpdateSubmit');
+        const reasonGroup = document.getElementById('reasonGroup');
+        const inputReason = document.getElementById('inputReason');
+        
+        if(action === 'import') {
+            title.innerText = "➕ Nhập kho: " + name;
+            title.style.color = "#198754";
+            btnSubmit.style.background = "#198754";
+            btnSubmit.innerText = "Xác nhận NHẬP";
+            
+            // Hiển thị ô Nguồn nhập và bắt buộc nhập
+            reasonGroup.style.display = 'block';
+            inputReason.required = true;
+        } else {
+            title.innerText = "➖ Xuất kho: " + name;
+            title.style.color = "#dc3545";
+            btnSubmit.style.background = "#dc3545";
+            btnSubmit.innerText = "Xác nhận XUẤT";
+            
+            // Ẩn ô Nguồn nhập, bỏ bắt buộc và xóa nội dung cũ
+            reasonGroup.style.display = 'none';
+            inputReason.required = false;
+            inputReason.value = ''; 
+        }
+    }
+</script>
+{% endblock %}

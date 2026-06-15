@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <title>Đăng ký - Hệ thống</title>
+    <style>
+        * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        body { margin: 0; background-color: #e9ecef; display: flex; justify-content: center; align-items: center; height: 100vh; }
+        .auth-card { background: white; padding: 40px; border-radius: 10px; box-shadow: 0 4px 20px rgba(0,0,0,0.1); width: 100%; max-width: 400px; text-align: center; }
+        h2 { color: #333; margin-top: 0; margin-bottom: 20px; }
+        .form-group { margin-bottom: 15px; text-align: left; }
+        .form-control { width: 100%; padding: 12px; border: 1px solid #ced4da; border-radius: 6px; font-size: 15px; outline: none; }
+        .form-control:focus { border-color: #0d6efd; box-shadow: 0 0 0 3px rgba(13,110,253,.25); }
+        .btn-primary { width: 100%; padding: 12px; background-color: #28a745; border: none; border-radius: 6px; color: white; font-size: 16px; font-weight: bold; cursor: pointer; transition: 0.2s; margin-top: 10px; }
+        .btn-primary:hover { background-color: #218838; }
+        .switch-link { display: block; margin-top: 20px; color: #6c757d; text-decoration: none; font-size: 14px; }
+        .switch-link:hover { text-decoration: underline; color: #333; }
+        .alert { color: #dc3545; background: #f8d7da; padding: 10px; border-radius: 6px; margin-bottom: 15px; font-size: 14px; }
+    </style>
+</head>
+<body>
+    <div class="auth-card">
+        <h2>Đăng Ký Tài Khoản</h2>
+
+        {% with messages = get_flashed_messages() %}
+            {% if messages %}
+                {% for message in messages %}
+                    <div class="alert">{{ message }}</div>
+                {% endfor %}
+            {% endif %}
+        {% endwith %}
+
+        <form method="POST">
+            <div class="form-group">
+                <input type="text" name="name" class="form-control" placeholder="Họ và tên" required>
+            </div>
+            <div class="form-group">
+                <input type="tel" name="phone" class="form-control" placeholder="Số điện thoại" 
+                pattern="[0-9]+" 
+                title="Vui lòng nhập số điện thoại"
+                oninput="this.value = this.value.replace(/[^0-9]/g, '')" 
+                required>
+            </div>
+            <div class="form-group">
+                <input type="password" name="password" class="form-control" placeholder="Mật khẩu" required>
+            </div>
+            <button type="submit" class="btn-primary">ĐĂNG KÝ</button>
+        </form>
+        <a href="{{ url_for('login') }}" class="switch-link">Đã có tài khoản? Quay lại đăng nhập</a>
+    </div>
+</body>
+</html>

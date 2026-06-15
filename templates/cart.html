@@ -1,0 +1,187 @@
+{% extends 'layout.html' %}
+{% block title %}Giỏ Hàng Của Tôi{% endblock %}
+
+{% block content %}
+<style>
+    /* CSS cho danh sách gợi ý tự động điền */
+    .autocomplete-wrapper { position: relative; }
+    .autocomplete-suggestions {
+        position: absolute; top: 100%; left: 0; right: 0; z-index: 99;
+        background: white; border: 1px solid #ced4da; border-radius: 0 0 6px 6px;
+        box-shadow: 0 4px 6px rgba(0,0,0,0.1); max-height: 200px; overflow-y: auto; display: none;
+    }
+    .autocomplete-suggestion {
+        padding: 10px 12px; cursor: pointer; border-bottom: 1px solid #eee; font-size: 14px;
+    }
+    .autocomplete-suggestion:hover { background-color: #f1f3f5; color: #0d6efd; font-weight: bold; }
+    .autocomplete-suggestion:last-child { border-bottom: none; }
+</style>
+
+<div class="card">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; border-bottom: 1px solid #eee; padding-bottom: 10px;">
+        <h3 style="margin: 0; color: #333;">Giỏ hàng của bạn</h3>
+        {% if cart_items %}
+        <a href="{{ url_for('clear_cart') }}" class="btn" style="background: #dc3545; font-size: 14px; text-decoration: none;" onclick="return confirm('Bạn có chắc chắn muốn xóa toàn bộ đồ uống khỏi giỏ hàng?')">
+            🗑️ Xóa giỏ hàng
+        </a>
+        {% endif %}
+    </div>
+
+    {% with messages = get_flashed_messages() %}
+        {% if messages %}
+            {% for message in messages %}
+                <div style="padding: 10px; background: #d1ecf1; color: #0c5460; margin-bottom: 15px; border-radius: 5px;">{{ message }}</div>
+            {% endfor %}
+        {% endif %}
+    {% endwith %}
+
+    {% if cart_items %}
+        <table class="table">
+            <thead>
+                <tr>
+                    <th>Sản phẩm</th>
+                    <th>Đơn giá</th>
+                    <th style="text-align: center;">Số lượng</th>
+                    <th style="text-align: right;">Thành tiền</th>
+                    <th style="text-align: center;">Thao tác</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for item in cart_items %}
+                <tr>
+                    <td style="font-weight: bold; display: flex; align-items: center; gap: 10px;">
+                        {% if item.image %}
+                            <img src="{{ item.image }}" style="width: 40px; height: 40px; border-radius: 50%; object-fit: cover;">
+                        {% endif %}
+                        {{ item.name }}
+                    </td>
+                    <td style="color: #666;">{{ "{:,.0f}".format(item.price) }} đ</td>
+                    <td style="text-align: center; font-weight: bold; font-size: 16px;">{{ item.quantity }}</td>
+                    <td style="text-align: right; color: #198754; font-weight: bold; font-size: 16px;">{{ "{:,.0f}".format(item.subtotal) }} đ</td>
+                    <td style="text-align: center;">
+                        <a href="{{ url_for('remove_from_cart', product_id=item.product_id) }}" style="color: #dc3545; text-decoration: none; font-size: 22px; font-weight: bold;" title="Xóa khỏi giỏ">&times;</a>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+
+        <div style="margin-top: 30px; background: #f8f9fa; padding: 25px; border-radius: 8px; border: 1px dashed #ced4da;">
+            <div style="font-size: 24px; text-align: right; margin-bottom: 25px; border-bottom: 1px solid #dee2e6; padding-bottom: 15px;">
+                Tổng thanh toán: <strong style="color: #dc3545;">{{ "{:,.0f}".format(total_amount) }} đ</strong>
+            </div>
+            
+            <form action="{{ url_for('place_order') }}" method="POST" style="display: flex; flex-direction: column; gap: 20px;">
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px;">
+                    <div>
+                        <label style="font-size: 14px; font-weight: bold; display: block; margin-bottom: 8px; color: #333;">Số bàn:</label>
+                        <select name="table_number" id="select-table" required class="form-control" style="width: 100%; padding: 12px; font-size: 15px;">
+                            <option value="">-- --</option>
+                            {% for i in range(1, 13) %}
+                                <option value="{{ i }}">Bàn số {{ i }}</option>
+                            {% endfor %}
+                            <option value="Mang đi">Giao hàng / Mang đi </option>
+                        </select>
+                    </div>
+                    
+                    <div class="autocomplete-wrapper">
+                        <label style="font-size: 14px; font-weight: bold; display: block; margin-bottom: 8px; color: #333;">Thông tin khách hàng (SĐT / Tên):</label>
+                        <input type="text" id="input-customer-phone" name="customer_phone" class="form-control" style="width: 100%; padding: 12px; font-size: 15px;"
+                               value="{{ session.phone if session.role == 'customer' else '' }}" 
+                               placeholder="Nhập Tên hoặc SĐT để tìm...", autocomplete="off">
+                        <div id="suggestions-box" class="autocomplete-suggestions"></div>
+                    </div>
+                </div>
+                
+                <div id="address-container" style="display: none;">
+                    <label style="font-size: 14px; font-weight: bold; display: block; margin-bottom: 8px; color: #333;">Địa chỉ :</label>
+                    <input type="text" name="address" class="form-control" placeholder="Nhập địa chỉ nhận hàng..." style="width: 100%; padding: 12px; font-size: 15px;">
+                </div>
+
+                <div>
+                    <label style="font-size: 14px; font-weight: bold; display: block; margin-bottom: 8px; color: #333;">Ghi chú đơn hàng:</label>
+                    <textarea name="note" class="form-control" placeholder="Ví dụ: Ít đường, nhiều đá, chia làm 2 cốc..." style="width: 100%; height: 80px; padding: 12px; font-family: inherit; resize: vertical;"></textarea>
+                </div>
+
+                <div style="text-align: center; margin-top: 10px;">
+                    <button type="submit" class="btn" style="background: #198754; padding: 15px 40px; font-size: 18px; width: 100%; box-shadow: 0 4px 6px rgba(25,135,84,0.2);">
+                        🚀 XÁC NHẬN ĐẶT HÀNG
+                    </button>
+                </div>
+            </form>
+        </div>
+
+    {% else %}
+        <div style="text-align: center; padding: 60px 20px; color: #6c757d;">
+            <div style="font-size: 60px; margin-bottom: 20px; opacity: 0.5;">🛒</div>
+            <h3 style="color: #333;">Giỏ hàng của bạn đang trống</h3>
+            <p>Hãy quay lại menu và chọn những món đồ uống tuyệt vời nhé!</p>
+            <br>
+            <a href="{{ url_for('menu') }}" class="btn btn-blue" style="text-decoration: none; padding: 12px 25px; font-size: 16px;">Quay Lại Menu</a>
+        </div>
+    {% endif %}
+</div>
+
+<script>
+    // 1. LOGIC ẨN/HIỆN Ô ĐỊA CHỈ
+    const selectTable = document.getElementById('select-table');
+    const addressContainer = document.getElementById('address-container');
+
+    selectTable.addEventListener('change', function() {
+        if (this.value === 'Mang đi') {
+            addressContainer.style.display = 'block';
+        } else {
+            addressContainer.style.display = 'none';
+        }
+    });
+
+    // 2. LOGIC TÌM KIẾM KHÁCH HÀNG (AJAX AUTOCOMPLETE)
+    const phoneInput = document.getElementById('input-customer-phone');
+    const suggestionsBox = document.getElementById('suggestions-box');
+
+    // Lắng nghe sự kiện người dùng gõ phím
+    phoneInput.addEventListener('input', function() {
+        const query = this.value.trim();
+        
+        // Gõ dưới 2 ký tự thì ẩn gợi ý
+        if (query.length < 2) {
+            suggestionsBox.style.display = 'none';
+            return;
+        }
+
+        // Gọi API lên Flask
+        fetch(`/api/search_customers?q=${encodeURIComponent(query)}`)
+            .then(response => response.json())
+            .then(data => {
+                suggestionsBox.innerHTML = ''; // Xóa kết quả cũ
+                
+                if (data.length > 0) {
+                    data.forEach(item => {
+                        // Tạo thẻ <div> cho từng kết quả
+                        const div = document.createElement('div');
+                        div.className = 'autocomplete-suggestion';
+                        div.innerHTML = `<strong>${item.name}</strong> - ${item.phone}`;
+                        
+                        // Khi bấm vào 1 kết quả -> điền sđt vào input và ẩn gợi ý
+                        div.onclick = function() {
+                            phoneInput.value = item.phone;
+                            suggestionsBox.style.display = 'none';
+                        };
+                        suggestionsBox.appendChild(div);
+                    });
+                    suggestionsBox.style.display = 'block';
+                } else {
+                    suggestionsBox.style.display = 'none';
+                }
+            })
+            .catch(err => console.error("Lỗi khi tìm kiếm:", err));
+    });
+
+    // Ẩn hộp gợi ý khi click ra ngoài vùng input
+    document.addEventListener('click', function(e) {
+        if (e.target !== phoneInput && e.target !== suggestionsBox) {
+            suggestionsBox.style.display = 'none';
+        }
+    });
+</script>
+{% endblock %}

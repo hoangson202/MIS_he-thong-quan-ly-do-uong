@@ -1,0 +1,41 @@
+{% extends 'layout.html' %}
+{% block title %}Lịch Làm Việc Của Tôi{% endblock %}
+
+{% block content %}
+<div class="card">
+    <h4>Danh sách ca làm việc sắp tới</h4>
+    <table class="table">
+        <thead>
+            <tr>
+                <th>Ngày</th>
+                <th>Ca làm</th>
+                <th>Trạng thái</th>
+                <th>Thao tác</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for s in shifts %}
+            <tr>
+                <td>{{ s.date }}</td>
+                <td>{{ s.shift }}</td>
+                <td>
+                    {% if s.status == 'pending_leave' %}
+                        <span class="badge" style="background: #ffc107;">Đang chờ duyệt nghỉ</span>
+                    {% else %}
+                        <span class="badge bg-staff">Đã xếp lịch</span>
+                    {% endif %}
+                </td>
+                <td>
+                    {% if not s.status %}
+                    <form action="{{ url_for('request_leave', id=s._id) }}" method="POST" style="display: flex; gap: 5px;">
+                        <input type="text" name="reason" placeholder="Lý do nghỉ..." class="form-control" required style="width: 200px;">
+                        <button type="submit" class="btn btn-danger" style="font-size: 12px;">Xin nghỉ</button>
+                    </form>
+                    {% endif %}
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}
